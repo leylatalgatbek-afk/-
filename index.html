@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Translator + Voice</title>
+    <style>
+      .app {
+        width: 450px;
+        background: white;
+        padding: 30px;
+        border-radius: 20px;
+        box-shadow: 0 15px 35px rgba(25, 118, 210, 0.2);
+      }
+
+      h2 {
+        text-align: center;
+        color: darkorchid;
+        margin-bottom: 20px;
+      }
+
+      input,
+      select,
+      button {
+        width: 100%;
+        padding: 12px;
+        margin: 10px 0;
+        border-radius: 10px;
+        border: 2px solid #e3f2fd;
+        box-sizing: border-box;
+        font-size: 16px;
+      }
+
+      input:focus {
+        border-color: darkorchid;
+        outline: none;
+      }
+
+      button {
+        background: gray;
+        border: none;
+        font-weight: bold;
+        color: white;
+        cursor: pointer;
+        transition: 0.3s;
+        font-size: 18px;
+        margin-top: 15px;
+      }
+
+      button:hover {
+        background: gray;
+        transform: translateY(-2px);
+      }
+
+      .result {
+        margin-top: 20px;
+        background: #f8fbff;
+        padding: 15px;
+        border-radius: 12px;
+        border-left: 5px solid darkorchid;
+        display: none;
+      }
+
+      .label {
+        font-weight: bold;
+        color: darkorchid;
+      }
+
+      hr {
+        border: 0;
+        border-top: 1px solid #e3f2fd;
+        margin: 10px 0;
+      }
+
+      .loading {
+        text-align: center;
+        color: #666;
+        font-style: italic;
+      }
+
+      .speak-btn {
+        background: #e3f2fd;
+        color: darkorchid;
+        padding: 5px 10px;
+        font-size: 12px;
+        width: auto;
+        margin: 5px 0;
+        display: inline-block;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <h2>Smart Translator</h2>
+
+      <input id="word" placeholder="Введите текст..." />
+
+      <select id="lang">
+        <option value="ru-RU">Русский (Russian)</option>
+        <option value="kk-KZ">Казахский (Kazakh)</option>
+        <option value="en-GB">Английский (English)</option>
+        <option value="tr-TR">Турецкий (Turkish)</option>
+        <option value="es-ES">Испанский (Spanish)</option>
+        <option value="fr-FR">Французский (French)</option>
+        <option value="de-DE">Немецкий (German)</option>
+        <option value="it-IT">Итальянский (Italian)</option>
+        <option value="zh-CN">Китайский (Chinese)</option>
+        <option value="ar-SA">Арабский (Arabic)</option>
+        <option value="ja-JP">Японский (Japanese)</option>
+        <option value="ko-KR">Корейский (Korean)</option>
+      </select>
+
+      <button onclick="search()">Go</button>
+
+      <div id="result" class="result"></div>
+    </div>
+
+    <script>
+      function speak(text, lang) {
+        const synth = window.speechSynthesis;
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = lang;
+        synth.speak(utterance);
+      }
+
+      async function search() {
+        const word = document.getElementById("word").value.trim();
+        const langCode = document.getElementById("lang").value;
+        const resultDiv = document.getElementById("result");
+
+        if (!word) {
+          alert("Пожалуйста, введите текст");
+          return;
+        }
+
+        resultDiv.style.display = "block";
+        resultDiv.innerHTML = `<div class="loading">Перевожу...</div>`;
+
+        try {
+          const transRes = await fetch(
+            `https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=autodetect|${langCode}`,
+          );
+          const transData = await transRes.json();
+          const translatedText = transData.responseData.translatedText;
+
+          let dictHtml = "";
+
+          try {
+            const dictRes = await fetch(
+              `https://api.dictionaryapi.dev/api/v2/entries/en/${word}`,
+            );
+            if (dictRes.ok) {
+              const dictData = await dictRes.json();
+              const firstEntry = dictData[0];
+
+              const definitions = firstEntry.meanings
+                .map((m) => {
+                  const def = m.definitions[0];
+                  return `• <i>${m.partOfSpeech}</i>: ${def.definition}${def.example ? `<br><small style="color:gray">Пример: ${def.example}</small>` : ""}`;
+                })
+                .join("<br>");
+
+              dictHtml = `
+                    <hr>
+                    <div><span class="label">Phonetic:</span> ${firstEntry.phonetic || "-"}</div>
+                    <button class="speak-btn" onclick="speak('${word}', 'en-US')">🔊 Послушать оригинал</button>
+                    <br>
+                    <b>Определения (EN):</b>
+                    <br>
+                    ${definitions}`;
+            }
+          } catch (e) {
+            console.log("Словарь не нашел слово");
+          }
+
+          resultDiv.innerHTML = `
+            <div><span class="label">Оригинал:</span> ${word}</div>
+            <div>
+                <span class="label">Перевод:</span> ${translatedText}
+                <button class="speak-btn" onclick="speak('${translatedText}', '${langCode}')">🔊 Озвучить перевод</button>
+            </div>
+            ${dictHtml}`;
+        } catch (err) {
+          resultDiv.innerHTML = "Ошибка API или интернета 😕 Попробуйте позже.";
+        }
+      }
+    </script>
+  </body>
+</html>
